@@ -1,26 +1,24 @@
-import streamlit as st
-import requests
-import json
 import base64
 import html
-import textwrap
 import hmac
+import json
+import textwrap
+import requests
+import streamlit as st
 
 # ============================================================
 # PAGE CONFIGURATION
 # ============================================================
-
 st.set_page_config(
     page_title="The Nyakio Lab",
     page_icon="💠",
     layout="wide",
-    initial_sidebar_state="collapsed"
+    initial_sidebar_state="collapsed",
 )
 
 # ============================================================
-# GITHUB CONFIGURATION
+# GITHUB CONFIGURATION & SECRETS
 # ============================================================
-
 def get_secret(key, default=""):
     try:
         return st.secrets.get(key, default)
@@ -30,463 +28,431 @@ def get_secret(key, default=""):
 GITHUB_OWNER = get_secret("GITHUB_OWNER", "portfolionyakio")
 GITHUB_REPO = get_secret("GITHUB_REPO", "the-data-journal")
 GITHUB_BRANCH = get_secret("GITHUB_BRANCH", "main")
-
 GITHUB_TOKEN = get_secret("GITHUB_TOKEN")
-ADMIN_PASSWORD = get_secret("ADMIN_PASSWORD")
-
-DATA_FILES = {
-    "projects": "projects.json",
-    "skills": "skills.json",
-    "certifications": "certifications.json"
-}
+ADMIN_PASSWORD = get_secret("ADMIN_PASSWORD", "admin123")
 
 # ============================================================
-# DEFAULT CONTENT
+# STYLES (NAVY / BLUE / WHITE THEME)
 # ============================================================
-
-DEFAULT_DATA = {
-    "projects": [
-        {
-            "title": "Swahili & Sheng Review Analyzer",
-            "category": "Natural Language Processing",
-            "description": "An NLP project exploring sentiment and customer feedback in Kenyan e-commerce reviews written in English, Swahili and Sheng.",
-            "tools": "Python · NLP · Sentiment Analysis",
-            "status": "Completed",
-            "github": "https://github.com/portfolionyakio/swahili-sheng-review-analyzer",
-            "app": "",
-            "report": ""
-        },
-        {
-            "title": "Kenya E-commerce Analytics",
-            "category": "Data Engineering & Analytics",
-            "description": "An analytics project exploring consumer behaviour, regional revenue trends and payment patterns in the Kenyan retail market.",
-            "tools": "Python · Data Analytics · Data Engineering",
-            "status": "Completed",
-            "github": "https://github.com/portfolionyakio/Kenya-e-commerce-analytics-",
-            "app": "",
-            "report": ""
-        },
-        {
-            "title": "M-Pesa Expense Analyzer",
-            "category": "Financial Data Analytics",
-            "description": "An application that extracts transaction information from M-Pesa messages and organises spending into useful expense categories.",
-            "tools": "Python · Transaction Extraction · Data Analysis",
-            "status": "Completed",
-            "github": "https://github.com/portfolionyakio/mpesa-expense-analyzer",
-            "app": "",
-            "report": ""
-        },
-        {
-            "title": "Main Character App",
-            "category": "Other Builds",
-            "description": "A personal lifestyle dashboard for mood tracking, journaling, goals, outfit planning, photo memories and daily inspiration.",
-            "tools": "Python · Streamlit",
-            "status": "Completed",
-            "github": "https://github.com/portfolionyakio/main-character-app",
-            "app": "",
-            "report": ""
-        }
-    ],
-
-    "skills": [
-        "Python",
-        "SQL",
-        "Microsoft Power BI",
-        "Data Analysis",
-        "Statistics",
-        "Data Visualisation",
-        "Machine Learning",
-        "Artificial Intelligence"
-    ],
-
-    "certifications": [
-        {
-            "name": "ALX Data Analytics",
-            "provider": "ALX",
-            "status": "Completed"
-        },
-        {
-            "name": "Practical SQL for Data Analysis",
-            "provider": "Udemy",
-            "status": "Coursework"
-        },
-        {
-            "name": "Microsoft Power BI / PL-300 Preparation",
-            "provider": "Udemy",
-            "status": "In Progress"
-        }
-    ]
-}
-
-# ============================================================
-# GITHUB API HELPERS
-# ============================================================
-
-def github_headers():
-    return {
-        "Authorization": f"Bearer {GITHUB_TOKEN}",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28"
-    }
-
-def github_file_url(filename):
-    return f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents/{filename}"
-
-def load_data(section):
-    filename = DATA_FILES[section]
-
-    if not GITHUB_TOKEN:
-        return DEFAULT_DATA[section].copy()
-
-    try:
-        response = requests.get(
-            github_file_url(filename),
-            headers=github_headers(),
-            params={"ref": GITHUB_BRANCH},
-            timeout=15
-        )
-
-        if response.status_code == 404:
-            return DEFAULT_DATA[section].copy()
-
-        response.raise_for_status()
-
-        file_info = response.json()
-        encoded = file_info.get("content", "")
-        decoded = base64.b64decode(encoded).decode("utf-8")
-        data = json.loads(decoded)
-
-        if isinstance(data, type(DEFAULT_DATA[section])):
-            return data
-
-        return DEFAULT_DATA[section].copy()
-
-    except Exception as error:
-        st.warning(f"Could not load {filename}. Using default content. Details: {error}")
-        return DEFAULT_DATA[section].copy()
-
-def save_data(section, data):
-    if not GITHUB_TOKEN:
-        st.error("GitHub token is missing. Add GITHUB_TOKEN to your Streamlit secrets.")
-        return False
-
-    filename = DATA_FILES[section]
-    url = github_file_url(filename)
-
-    try:
-        current = requests.get(
-            url,
-            headers=github_headers(),
-            params={"ref": GITHUB_BRANCH},
-            timeout=15
-        )
-
-        sha = None
-        if current.status_code == 200:
-            sha = current.json().get("sha")
-        elif current.status_code != 404:
-            current.raise_for_status()
-
-        content = json.dumps(data, indent=4, ensure_ascii=False)
-        encoded = base64.b64encode(content.encode("utf-8")).decode("utf-8")
-
-        payload = {
-            "message": f"Update {filename} from The Nyakio Lab",
-            "content": encoded,
-            "branch": GITHUB_BRANCH
-        }
-
-        if sha:
-            payload["sha"] = sha
-
-        result = requests.put(
-            url,
-            headers=github_headers(),
-            json=payload,
-            timeout=20
-        )
-
-        result.raise_for_status()
-        return True
-
-    except Exception as error:
-        st.error(f"Could not save changes: {error}")
-        return False
-
-# ============================================================
-# LOAD PORTFOLIO DATA
-# ============================================================
-
-projects = load_data("projects")
-skills = load_data("skills")
-certifications = load_data("certifications")
-
-if not isinstance(projects, list):
-    projects = []
-
-if not isinstance(skills, list):
-    skills = []
-
-if not isinstance(certifications, list):
-    certifications = []
-
-# ============================================================
-# URL VALIDATION
-# ============================================================
-
-def valid_url(url):
-    if not url:
-        return False
-    url = str(url).strip().lower()
-    return url.startswith("https://") or url.startswith("http://")
-
-# ============================================================
-# CUSTOM DESIGN
-# ============================================================
-
 st.markdown(
-    textwrap.dedent("""
-    <style>
-
+    """
+<style>
+    /* Main layout & background */
     .stApp {
-        background: #F3F7FC;
-        color: #193653;
-        font-family: "Segoe UI", sans-serif;
+        background-color: #0d1b2a;
+        color: #e0e1dd;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
-
-    .block-container {
-        max-width: 1180px;
-        padding-top: 1.7rem;
-        padding-bottom: 4rem;
+    
+    /* Headers & Text */
+    h1, h2, h3, h4, h5, h6 {
+        color: #ffffff !important;
+        font-weight: 600;
     }
-
-    #MainMenu, footer {
-        visibility: hidden;
-    }
-
-    header[data-testid="stHeader"] {
-        background: transparent;
-    }
-
+    
     .brand {
-        color: #12385F;
-        font-size: 24px;
-        font-weight: 850;
-        letter-spacing: 1.2px;
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        color: #4cc9f0;
     }
-
     .brand-subtitle {
-        color: #7E94AC;
-        font-size: 10px;
-        letter-spacing: 3px;
-        margin-top: 4px;
+        font-size: 0.75rem;
+        letter-spacing: 2px;
+        color: #a5a5a5;
     }
-
+    
+    /* Hero Section */
     .hero {
-        background: linear-gradient(
-            120deg,
-            #102F52,
-            #174B79 65%,
-            #367DB4
-        );
-        border-radius: 24px;
-        padding: 58px 48px;
-        color: white;
-        margin-top: 28px;
-        margin-bottom: 32px;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 15px 40px rgba(20, 60, 100, .13);
+        padding: 2.5rem 0 1.5rem 0;
+        border-bottom: 1px solid #1b263b;
+        margin-bottom: 2rem;
     }
-
-    .hero:after {
-        content: "";
-        position: absolute;
-        width: 280px;
-        height: 280px;
-        border: 40px solid rgba(255,255,255,.08);
-        border-radius: 50%;
-        right: -90px;
-        top: -105px;
-    }
-
     .hero-label {
-        color: #BBDCF7;
-        font-size: 11px;
-        font-weight: 750;
-        letter-spacing: 3px;
-        margin-bottom: 20px;
+        font-size: 0.85rem;
+        letter-spacing: 2px;
+        color: #4cc9f0;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
     }
-
     .hero h1 {
-        color: #FFFFFF !important;
-        font-size: 45px !important;
-        line-height: 1.15 !important;
-        font-weight: 800 !important;
-        margin-bottom: 18px;
+        font-size: 2.8rem;
+        line-height: 1.2;
+        margin-bottom: 1rem;
     }
-
     .hero p {
-        color: #E4EFFA !important;
-        font-size: 16px;
-        line-height: 1.8;
-        max-width: 690px;
+        font-size: 1.1rem;
+        color: #e0e1dd;
+        max-width: 700px;
+        line-height: 1.6;
     }
-
-    .section-title {
-        color: #173B61;
-        font-size: 28px;
-        font-weight: 800;
-        margin-top: 24px;
-        margin-bottom: 6px;
+    
+    /* Project Cards */
+    .project-card {
+        background-color: #1b263b;
+        border: 1px solid #415a77;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
     }
-
-    .section-description {
-        color: #8296AC;
-        font-size: 14px;
-        margin-bottom: 23px;
-    }
-
     .project-category {
-        color: #4382B5;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 2px;
-        margin-bottom: 12px;
+        font-size: 0.75rem;
+        letter-spacing: 1.5px;
+        color: #4cc9f0;
+        text-transform: uppercase;
+        font-weight: 600;
+        margin-bottom: 0.4rem;
     }
-
-    .project-tools {
-        background: #EDF5FC;
-        border: 1px solid #DFEBF7;
-        border-radius: 9px;
-        color: #285B87;
-        padding: 10px 12px;
-        font-size: 12px;
-        margin-top: 12px;
+    .project-title {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #ffffff;
+        margin-bottom: 0.5rem;
     }
-
-    .project-status {
-        color: #7B91A8;
-        font-size: 10px;
-        font-weight: 750;
-        letter-spacing: 1px;
-        margin-top: 14px;
+    .project-desc {
+        font-size: 0.95rem;
+        color: #e0e1dd;
+        margin-bottom: 1rem;
+        line-height: 1.5;
     }
-
-    .skill-tag {
+    .project-tech {
+        font-size: 0.8rem;
+        color: #778da9;
+        margin-bottom: 1rem;
+    }
+    
+    /* Buttons */
+    .stButton>button {
+        background-color: #415a77;
+        color: #ffffff;
+        border: none;
+        border-radius: 4px;
+        padding: 0.4rem 1rem;
+        font-weight: 500;
+        transition: all 0.2s ease;
+    }
+    .stButton>button:hover {
+        background-color: #4cc9f0;
+        color: #0d1b2a;
+    }
+    
+    /* Custom link buttons */
+    .btn-link {
         display: inline-block;
-        background: #E7F1FB;
-        color: #225781;
-        border: 1px solid #D5E5F4;
-        border-radius: 9px;
-        padding: 9px 14px;
-        margin: 5px 5px 5px 0;
-        font-size: 13px;
-        font-weight: 650;
+        background-color: #4cc9f0;
+        color: #0d1b2a !important;
+        padding: 0.4rem 0.8rem;
+        border-radius: 4px;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.85rem;
+        margin-right: 0.5rem;
     }
-
-    .footer {
-        text-align: center;
-        border-top: 1px solid #DCE7F2;
-        color: #8B9DB0;
-        padding-top: 24px;
-        margin-top: 55px;
-        font-size: 11px;
-        letter-spacing: 2px;
+    .btn-link-outline {
+        display: inline-block;
+        background-color: transparent;
+        color: #ffffff !important;
+        border: 1px solid #415a77;
+        padding: 0.4rem 0.8rem;
+        border-radius: 4px;
+        text-decoration: none;
+        font-weight: 500;
+        font-size: 0.85rem;
     }
-
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background: #FFFFFF;
-        border: 1px solid #E2EAF3;
-        border-radius: 16px;
-        box-shadow: 0 5px 18px rgba(30,67,105,.035);
-    }
-
-    .stButton button,
-    .stLinkButton a {
-        border-radius: 10px;
-        font-weight: 650;
-    }
-
-    .stLinkButton a {
-        background: #174B7C;
-        border: 1px solid #174B7C;
-        color: white !important;
-    }
-
-    .stLinkButton a:hover {
-        background: #286DA6;
-        border-color: #286DA6;
-        color: white !important;
-    }
-
-    div[data-testid="stMetric"] {
-        background: white;
-        border: 1px solid #E1EAF4;
-        border-radius: 14px;
-        padding: 15px;
-    }
-
-    div[data-testid="stMetricValue"] {
-        color: #174B7C;
-    }
-
-    .stTextInput input,
-    .stTextArea textarea {
-        background: white;
-        border-radius: 9px;
-        border: 1px solid #DCE6F1;
-    }
-
-    </style>
-    """),
-    unsafe_allow_html=True
+</style>
+""",
+    unsafe_allow_html=True,
 )
 
 # ============================================================
-# HEADER
+# INITIAL DATA STRUCTURES
 # ============================================================
+DEFAULT_PROJECTS = [
+    {
+        "id": "nlp-review-analyzer",
+        "category": "NATURAL LANGUAGE PROCESSING",
+        "title": "Swahili & Sheng Review Analyzer",
+        "description": "Analyse multilingual Kenyan customer reviews and explore sentiment patterns using NLP.",
+        "tech": "Python · NLP · Sentiment Analysis · Streamlit",
+        "github_url": "https://github.com/portfolionyakio/swahili-sheng-analyzer",
+        "app_url": "",
+        "featured": True,
+        "type": "data",
+    },
+    {
+        "id": "mpesa-dashboard",
+        "category": "DATA ANALYTICS & VISUALIZATION",
+        "title": "M-Pesa Transaction Analytics Dashboard",
+        "description": "Interactive analytics dashboard for spending patterns and transaction behaviors.",
+        "tech": "Python · Power BI · Pandas · SQL",
+        "github_url": "https://github.com/portfolionyakio/mpesa-dashboard",
+        "app_url": "",
+        "featured": True,
+        "type": "data",
+    },
+    {
+        "id": "cybersecurity-qa",
+        "category": "EXPLORATORY QA & SECURITY",
+        "title": "Cybersecurity & Vulnerability Assessment",
+        "description": "Exploratory testing suite and security assessment report for web platforms.",
+        "tech": "QA Testing · Security Analysis · Python",
+        "github_url": "https://github.com/portfolionyakio/cybersecurity-qa",
+        "app_url": "",
+        "featured": True,
+        "type": "data",
+    },
+    {
+        "id": "main-character-app",
+        "category": "CREATIVE APPLICATION",
+        "title": "Main Character Energy Generator",
+        "description": "Fun interactive web app exploring personality archetypes and personalized insights.",
+        "tech": "Python · Streamlit · Creative Tech",
+        "github_url": "https://github.com/portfolionyakio/main-character-app",
+        "app_url": "",
+        "featured": False,
+        "type": "creative",
+    },
+]
 
+# Initialize Session State
+if "projects" not in st.session_state:
+    st.session_state.projects = DEFAULT_PROJECTS
+
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
+
+# ============================================================
+# TOP NAVIGATION
+# ============================================================
 st.markdown(
-    textwrap.dedent("""
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+    textwrap.dedent(
+        """
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; padding-bottom: 1rem; border-bottom: 1px solid #1b263b;">
         <div>
             <div class="brand">◈ THE NYAKIO LAB</div>
-            <div class="brand-subtitle">DATA · TECHNOLOGY · INTELLIGENCE</div>
+            <div class="brand-subtitle">MATHEMATICS · DATA · ARTIFICIAL INTELLIGENCE</div>
         </div>
-        <div style="color:#8094AB; font-size:11px; letter-spacing:2px;">PERSONAL PORTFOLIO</div>
+        <div style="color:#778da9; font-size:12px; letter-spacing: 1px;">
+            PERSONAL PORTFOLIO
+        </div>
     </div>
-    """),
-    unsafe_allow_html=True
+    """
+    ),
+    unsafe_allow_html=True,
 )
 
-st.write("")
+# Navigation tabs
+tab_home, tab_projects, tab_creative, tab_admin = st.tabs(
+    ["Home", "Data & AI Projects", "Other Builds", "Admin"]
+)
 
 # ============================================================
-# NAVIGATION
+# TAB 1: HOME
 # ============================================================
+with tab_home:
+    st.markdown(
+        textwrap.dedent(
+            """
+        <div class="hero">
+            <div class="hero-label">MATHEMATICS · DATA · ARTIFICIAL INTELLIGENCE</div>
+            <h1>Turning Data Into<br>Meaningful Insights.</h1>
+            <p>
+                Hello, I'm Maureen Nyakio Kariuki. I explore the intersection of mathematics, technology, 
+                and data science to solve complex problems, discover hidden patterns, and build functional solutions.
+            </p>
+        </div>
+        """
+        ),
+        unsafe_allow_html=True,
+    )
 
-pages = ["Home", "Projects", "Skills", "Education", "About Me", "Contact", "Admin"]
-page = st.radio("Navigation", pages, horizontal=True, label_visibility="collapsed")
+    st.subheader("Featured Projects")
+
+    featured_projects = [p for p in st.session_state.projects if p.get("featured", False)]
+    cols = st.columns(len(featured_projects) if featured_projects else 1)
+
+    for idx, proj in enumerate(featured_projects):
+        with cols[idx]:
+            app_btn = (
+                f'<a href="{proj["app_url"]}" target="_blank" class="btn-link">Launch App</a>'
+                if proj.get("app_url")
+                else ""
+            )
+            github_btn = (
+                f'<a href="{proj["github_url"]}" target="_blank" class="btn-link-outline">View GitHub</a>'
+                if proj.get("github_url")
+                else ""
+            )
+
+            st.markdown(
+                textwrap.dedent(
+                    f"""
+                <div class="project-card">
+                    <div>
+                        <div class="project-category">{proj['category']}</div>
+                        <div class="project-title">{proj['title']}</div>
+                        <div class="project-desc">{proj['description']}</div>
+                        <div class="project-tech">{proj['tech']}</div>
+                    </div>
+                    <div>
+                        {app_btn}
+                        {github_btn}
+                    </div>
+                </div>
+                """
+                ),
+                unsafe_allow_html=True,
+            )
 
 # ============================================================
-# PROJECT CARD
+# TAB 2: DATA & AI PROJECTS
 # ============================================================
+with tab_projects:
+    st.header("Data Science & Analytics Projects")
+    st.write("A collection of data analytics, machine learning, and NLP applications.")
 
-def render_project(project):
-    title = html.escape(str(project.get("title", "Untitled")))
-    category = html.escape(str(project.get("category", "Project")))
-    description = html.escape(str(project.get("description", "")))
-    tools = html.escape(str(project.get("tools", "")))
-    status = html.escape(str(project.get("status", "In Progress")))
+    data_projects = [p for p in st.session_state.projects if p.get("type") == "data"]
+    
+    col1, col2 = st.columns(2)
+    for idx, proj in enumerate(data_projects):
+        target_col = col1 if idx % 2 == 0 else col2
+        with target_col:
+            app_btn = (
+                f'<a href="{proj["app_url"]}" target="_blank" class="btn-link">Launch App</a>'
+                if proj.get("app_url")
+                else ""
+            )
+            github_btn = (
+                f'<a href="{proj["github_url"]}" target="_blank" class="btn-link-outline">View GitHub</a>'
+                if proj.get("github_url")
+                else ""
+            )
 
-    github = str(project.get("github", "")).strip()
-    app_url = str(project.get("app", "")).strip()
-    report = str(project.get("report", "")).strip()
+            st.markdown(
+                textwrap.dedent(
+                    f"""
+                <div class="project-card">
+                    <div>
+                        <div class="project-category">{proj['category']}</div>
+                        <div class="project-title">{proj['title']}</div>
+                        <div class="project-desc">{proj['description']}</div>
+                        <div class="project-tech">{proj['tech']}</div>
+                    </div>
+                    <div>
+                        {app_btn}
+                        {github_btn}
+                    </div>
+                </div>
+                """
+                ),
+                unsafe_allow_html=True,
+            )
 
-    with st.container(border=True):
-        st.markdown(f'<div class="project-category">{category.upper()}</div>', unsafe_allow_html=True)
-        st.markdown(f"### {title}")
-        st.write(description)
-        st.markdown(f'<div class="project-tools">{tools}</div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="project-status">STATUS · {status.upper()}</div>', unsafe_allow_html=True
+# ============================================================
+# TAB 3: OTHER BUILDS / CREATIVE
+# ============================================================
+with tab_creative:
+    st.header("Other Builds & Creative Tech")
+    st.write("Interactive web applications, web tools, and experimental projects.")
+
+    creative_projects = [p for p in st.session_state.projects if p.get("type") == "creative"]
+
+    col1, col2 = st.columns(2)
+    for idx, proj in enumerate(creative_projects):
+        target_col = col1 if idx % 2 == 0 else col2
+        with target_col:
+            app_btn = (
+                f'<a href="{proj["app_url"]}" target="_blank" class="btn-link">Launch App</a>'
+                if proj.get("app_url")
+                else ""
+            )
+            github_btn = (
+                f'<a href="{proj["github_url"]}" target="_blank" class="btn-link-outline">View GitHub</a>'
+                if proj.get("github_url")
+                else ""
+            )
+
+            st.markdown(
+                textwrap.dedent(
+                    f"""
+                <div class="project-card">
+                    <div>
+                        <div class="project-category">{proj['category']}</div>
+                        <div class="project-title">{proj['title']}</div>
+                        <div class="project-desc">{proj['description']}</div>
+                        <div class="project-tech">{proj['tech']}</div>
+                    </div>
+                    <div>
+                        {app_btn}
+                        {github_btn}
+                    </div>
+                </div>
+                """
+                ),
+                unsafe_allow_html=True,
+            )
+
+# ============================================================
+# TAB 4: ADMIN DASHBOARD
+# ============================================================
+with tab_admin:
+    st.header("Admin Control Panel")
+
+    if not st.session_state.authenticated:
+        password_input = st.text_input("Enter Admin Password", type="password")
+        if st.button("Login"):
+            if hmac.compare_digest(password_input, ADMIN_PASSWORD):
+                st.session_state.authenticated = True
+                st.success("Authenticated successfully!")
+                st.rerun()
+            else:
+                st.error("Incorrect password.")
+    else:
+        st.success("Logged in as Admin")
+
+        if st.button("Logout"):
+            st.session_state.authenticated = False
+            st.rerun()
+
+        st.markdown("---")
+        st.subheader("Manage Projects & App URLs")
+
+        project_titles = [p["title"] for p in st.session_state.projects]
+        selected_title = st.selectbox("Select Project to Edit", project_titles)
+
+        selected_project = next(
+            p for p in st.session_state.projects if p["title"] == selected_title
+        )
+
+        with st.form("edit_project_form"):
+            new_title = st.text_input("Title", value=selected_project["title"])
+            new_category = st.text_input("Category", value=selected_project["category"])
+            new_desc = st.text_area("Description", value=selected_project["description"])
+            new_tech = st.text_input("Tech Stack", value=selected_project["tech"])
+            new_github = st.text_input("GitHub URL", value=selected_project["github_url"])
+            new_app_url = st.text_input("Streamlit application URL", value=selected_project["app_url"])
+            new_type = st.selectbox(
+                "Project Type",
+                ["data", "creative"],
+                index=0 if selected_project.get("type") == "data" else 1,
+            )
+            new_featured = st.checkbox("Featured on Home Page", value=selected_project.get("featured", False))
+
+            submit_button = st.form_submit_on_save = st.form_submit_button("Save Changes")
+
+            if submit_button:
+                selected_project["title"] = new_title
+                selected_project["category"] = new_category
+                selected_project["description"] = new_desc
+                selected_project["tech"] = new_tech
+                selected_project["github_url"] = new_github
+                selected_project["app_url"] = new_app_url
+                selected_project["type"] = new_type
+                selected_project["featured"] = new_featured
+
+                st.success(f"Updated '{new_title}' successfully!")
+                st.rerun()
