@@ -4,76 +4,88 @@ import requests
 import json
 import base64
 import html
+import textwrap
+import hmac
 
-# ==========================================================
+# ============================================================
 # PAGE CONFIGURATION
-# ==========================================================
+# ============================================================
 
 st.set_page_config(
-    page_title="The Nyakio Lab | Data & AI Portfolio",
+    page_title="The Nyakio Lab",
     page_icon="💠",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
-# ==========================================================
+# ============================================================
 # GITHUB CONFIGURATION
-# ==========================================================
+# ============================================================
 
-GITHUB_OWNER = "portfolionyakio"
-GITHUB_REPO = "the-data-journal"
-GITHUB_BRANCH = "main"
+def get_secret(key, default=""):
+    try:
+        return st.secrets.get(key, default)
+    except Exception:
+        return default
 
-FILES = {
+
+GITHUB_OWNER = get_secret("GITHUB_OWNER", "portfolionyakio")
+GITHUB_REPO = get_secret("GITHUB_REPO", "the-data-journal")
+GITHUB_BRANCH = get_secret("GITHUB_BRANCH", "main")
+
+GITHUB_TOKEN = get_secret("GITHUB_TOKEN")
+ADMIN_PASSWORD = get_secret("ADMIN_PASSWORD")
+
+DATA_FILES = {
     "projects": "projects.json",
     "skills": "skills.json",
     "certifications": "certifications.json"
 }
 
-# ==========================================================
-# DEFAULT PORTFOLIO CONTENT
-# ==========================================================
+# ============================================================
+# DEFAULT CONTENT
+# ============================================================
 
 DEFAULT_DATA = {
     "projects": [
         {
             "title": "Swahili & Sheng Review Analyzer",
             "category": "Natural Language Processing",
-            "description": "An NLP sentiment and issue analyzer for Kenyan e-commerce reviews written in English, Swahili and Sheng.",
-            "tools": "NLP, Sentiment Analysis, Multilingual Text",
+            "description": "An NLP project exploring sentiment and customer feedback in Kenyan e-commerce reviews written in English, Swahili and Sheng.",
+            "tools": "Python · NLP · Sentiment Analysis",
             "status": "Completed",
             "github": "https://github.com/portfolionyakio/swahili-sheng-review-analyzer",
-            "demo": "",
+            "app": "",
             "report": ""
         },
         {
             "title": "Kenya E-commerce Analytics",
             "category": "Data Engineering & Analytics",
             "description": "An analytics project exploring consumer behaviour, regional revenue trends and payment patterns in the Kenyan retail market.",
-            "tools": "Python, Data Analytics, Data Engineering",
+            "tools": "Python · Data Analytics · Data Engineering",
             "status": "Completed",
             "github": "https://github.com/portfolionyakio/Kenya-e-commerce-analytics-",
-            "demo": "",
+            "app": "",
             "report": ""
         },
         {
             "title": "M-Pesa Expense Analyzer",
             "category": "Financial Data Analytics",
             "description": "An application that extracts transaction information from M-Pesa messages and organises spending into useful expense categories.",
-            "tools": "Python, Transaction Extraction, Data Analysis",
+            "tools": "Python · Transaction Extraction · Data Analysis",
             "status": "Completed",
             "github": "https://github.com/portfolionyakio/mpesa-expense-analyzer",
-            "demo": "",
+            "app": "",
             "report": ""
         },
         {
             "title": "Main Character App",
             "category": "Other Builds",
             "description": "A personal lifestyle dashboard for mood tracking, journaling, goals, outfit planning, photo memories and daily inspiration.",
-            "tools": "Python, Streamlit",
+            "tools": "Python · Streamlit",
             "status": "Completed",
             "github": "https://github.com/portfolionyakio/main-character-app",
-            "demo": "",
+            "app": "",
             "report": ""
         }
     ],
@@ -108,20 +120,10 @@ DEFAULT_DATA = {
     ]
 }
 
-# ==========================================================
-# STREAMLIT SECRETS
-# ==========================================================
 
-def get_secret(key, default=""):
-    try:
-        return st.secrets.get(key, default)
-    except Exception:
-        return default
-
-
-GITHUB_TOKEN = get_secret("GITHUB_TOKEN")
-ADMIN_PASSWORD = get_secret("ADMIN_PASSWORD")
-
+# ============================================================
+# GITHUB API HELPERS
+# ============================================================
 
 def github_headers():
     return {
@@ -131,70 +133,67 @@ def github_headers():
     }
 
 
-def github_url(filename):
+def github_file_url(filename):
     return (
         f"https://api.github.com/repos/"
         f"{GITHUB_OWNER}/{GITHUB_REPO}/contents/{filename}"
     )
 
 
-# ==========================================================
-# LOAD DATA FROM GITHUB
-# ==========================================================
-
 def load_data(section):
 
-    filename = FILES[section]
+    filename = DATA_FILES[section]
 
     if not GITHUB_TOKEN:
-        return DEFAULT_DATA[section]
+        return DEFAULT_DATA[section].copy()
 
     try:
         response = requests.get(
-            github_url(filename),
+            github_file_url(filename),
             headers=github_headers(),
             params={"ref": GITHUB_BRANCH},
             timeout=15
         )
 
         if response.status_code == 404:
-            return DEFAULT_DATA[section]
+            return DEFAULT_DATA[section].copy()
 
         response.raise_for_status()
 
-        file_data = response.json()
+        file_info = response.json()
 
-        content = base64.b64decode(
-            file_data["content"]
-        ).decode("utf-8")
+        encoded = file_info.get("content", "")
+        decoded = base64.b64decode(encoded).decode("utf-8")
 
-        data = json.loads(content)
+        data = json.loads(decoded)
 
         if isinstance(data, type(DEFAULT_DATA[section])):
             return data
 
-        return DEFAULT_DATA[section]
+        return DEFAULT_DATA[section].copy()
 
     except Exception as error:
-        st.warning(f"Could not load {filename}: {error}")
-        return DEFAULT_DATA[section]
+        st.warning(
+            f"Could not load {filename}. Using default content. "
+            f"Details: {error}"
+        )
+        return DEFAULT_DATA[section].copy()
 
-
-# ==========================================================
-# SAVE DATA TO GITHUB
-# ==========================================================
 
 def save_data(section, data):
 
     if not GITHUB_TOKEN:
-        st.error("GitHub token is missing. Check your Streamlit secrets.")
+        st.error(
+            "GitHub token is missing. Add GITHUB_TOKEN "
+            "to your Streamlit secrets."
+        )
         return False
 
-    filename = FILES[section]
-    url = github_url(filename)
+    filename = DATA_FILES[section]
+    url = github_file_url(filename)
 
     try:
-        response = requests.get(
+        current = requests.get(
             url,
             headers=github_headers(),
             params={"ref": GITHUB_BRANCH},
@@ -203,23 +202,24 @@ def save_data(section, data):
 
         sha = None
 
-        if response.status_code == 200:
-            sha = response.json().get("sha")
+        if current.status_code == 200:
+            sha = current.json().get("sha")
+        elif current.status_code != 404:
+            current.raise_for_status()
 
-        elif response.status_code != 404:
-            response.raise_for_status()
+        content = json.dumps(
+            data,
+            indent=4,
+            ensure_ascii=False
+        )
 
-        encoded_content = base64.b64encode(
-            json.dumps(
-                data,
-                indent=4,
-                ensure_ascii=False
-            ).encode("utf-8")
+        encoded = base64.b64encode(
+            content.encode("utf-8")
         ).decode("utf-8")
 
         payload = {
             "message": f"Update {filename} from The Nyakio Lab",
-            "content": encoded_content,
+            "content": encoded,
             "branch": GITHUB_BRANCH
         }
 
@@ -237,13 +237,13 @@ def save_data(section, data):
         return True
 
     except Exception as error:
-        st.error(f"Unable to save changes: {error}")
+        st.error(f"Could not save changes: {error}")
         return False
 
 
-# ==========================================================
-# LOAD PORTFOLIO CONTENT
-# ==========================================================
+# ============================================================
+# LOAD PORTFOLIO DATA
+# ============================================================
 
 projects = load_data("projects")
 skills = load_data("skills")
@@ -259,237 +259,261 @@ if not isinstance(certifications, list):
     certifications = []
 
 
-# ==========================================================
-# CUSTOM CSS
-# ==========================================================
+# ============================================================
+# URL VALIDATION
+# ============================================================
 
-st.markdown("""
-<style>
+def valid_url(url):
+    if not url:
+        return False
 
-.stApp {
-    background-color: #F4F8FD;
-    color: #193451;
-    font-family: 'Segoe UI', sans-serif;
-}
+    url = str(url).strip().lower()
 
-.block-container {
-    max-width: 1180px;
-    padding-top: 1.5rem;
-    padding-bottom: 4rem;
-}
-
-#MainMenu {
-    visibility: hidden;
-}
-
-footer {
-    visibility: hidden;
-}
-
-/* TOP BRAND */
-
-.brand {
-    color: #14385F;
-    font-size: 23px;
-    font-weight: 800;
-    letter-spacing: 1px;
-}
-
-.brand-subtitle {
-    color: #8298B0;
-    font-size: 10px;
-    letter-spacing: 3px;
-    margin-top: 3px;
-}
-
-/* HERO SECTION */
-
-.hero {
-    background: linear-gradient(
-        125deg,
-        #102D50 0%,
-        #174B7C 60%,
-        #347CB6 100%
-    );
-    border-radius: 25px;
-    padding: 55px 45px;
-    color: white;
-    position: relative;
-    overflow: hidden;
-    margin: 25px 0;
-    box-shadow: 0 15px 40px rgba(20, 60, 100, 0.14);
-}
-
-.hero:after {
-    content: "";
-    position: absolute;
-    width: 280px;
-    height: 280px;
-    border: 35px solid rgba(255,255,255,0.08);
-    border-radius: 50%;
-    right: -80px;
-    top: -100px;
-}
-
-.hero-label {
-    color: #B9D9F6;
-    letter-spacing: 3px;
-    font-size: 11px;
-    font-weight: 700;
-    margin-bottom: 20px;
-}
-
-.hero h1 {
-    color: white !important;
-    font-size: 44px !important;
-    line-height: 1.15 !important;
-    font-weight: 800 !important;
-    margin-bottom: 15px;
-}
-
-.hero p {
-    color: #E0EDFA !important;
-    font-size: 16px;
-    line-height: 1.8;
-    max-width: 700px;
-}
-
-/* HEADINGS */
-
-.section-title {
-    color: #173B61;
-    font-size: 28px;
-    font-weight: 750;
-    margin-top: 28px;
-    margin-bottom: 5px;
-}
-
-.section-description {
-    color: #8193A8;
-    font-size: 14px;
-    margin-bottom: 22px;
-}
-
-/* PROJECT CARDS */
-
-div[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #FFFFFF;
-    border: 1px solid #E2EAF3;
-    border-radius: 17px;
-    box-shadow: 0 5px 18px rgba(30, 67, 105, 0.035);
-}
-
-/* NAVIGATION */
-
-div[data-testid="stRadio"] > div {
-    gap: 7px;
-}
-
-div[data-testid="stRadio"] label {
-    background: white;
-    border: 1px solid #E1EAF4;
-    padding: 8px 13px;
-    border-radius: 10px;
-    color: #23466A;
-}
-
-/* BUTTONS */
-
-.stButton button,
-.stLinkButton a {
-    background: #174B7C;
-    color: white !important;
-    border: none;
-    border-radius: 10px;
-    font-weight: 650;
-    transition: 0.2s;
-}
-
-.stButton button:hover,
-.stLinkButton a:hover {
-    background: #286DA6;
-    color: white !important;
-}
-
-/* METRICS */
-
-div[data-testid="stMetric"] {
-    background: white;
-    border: 1px solid #E1EAF4;
-    border-radius: 15px;
-    padding: 16px;
-}
-
-div[data-testid="stMetricLabel"] {
-    color: #7A8EA5;
-}
-
-div[data-testid="stMetricValue"] {
-    color: #174B7C;
-}
-
-/* INPUTS */
-
-.stTextInput input,
-.stTextArea textarea {
-    background: white;
-    border-radius: 9px;
-    border: 1px solid #DCE6F1;
-}
-
-/* SKILL TAGS */
-
-.skill-tag {
-    display: inline-block;
-    background: #E8F2FC;
-    color: #205783;
-    border: 1px solid #D4E5F6;
-    border-radius: 9px;
-    padding: 9px 14px;
-    margin: 5px 5px 5px 0;
-    font-size: 13px;
-    font-weight: 650;
-}
-
-/* FOOTER */
-
-.footer {
-    text-align: center;
-    border-top: 1px solid #DDE7F1;
-    color: #8A9BAE;
-    padding-top: 25px;
-    margin-top: 55px;
-    font-size: 12px;
-    letter-spacing: 1px;
-}
-
-</style>
-""", unsafe_allow_html=True)
+    return url.startswith("https://") or url.startswith("http://")
 
 
-# ==========================================================
-# TOP NAVIGATION
-# ==========================================================
+# ============================================================
+# CUSTOM DESIGN
+# ============================================================
 
-st.markdown("""
-<div style="display:flex; justify-content:space-between;
-align-items:center; flex-wrap:wrap;">
+st.markdown(
+    textwrap.dedent("""
+    <style>
 
-    <div>
-        <div class="brand">◈ THE NYAKIO LAB</div>
-        <div class="brand-subtitle">
-            DATA · TECHNOLOGY · INTELLIGENCE
+    .stApp {
+        background: #F3F7FC;
+        color: #193653;
+        font-family: 'Segoe UI', sans-serif;
+    }
+
+    .block-container {
+        max-width: 1180px;
+        padding-top: 1.7rem;
+        padding-bottom: 4rem;
+    }
+
+    #MainMenu, footer {
+        visibility: hidden;
+    }
+
+    header[data-testid="stHeader"] {
+        background: transparent;
+    }
+
+    .brand {
+        color: #12385F;
+        font-size: 24px;
+        font-weight: 850;
+        letter-spacing: 1.2px;
+    }
+
+    .brand-subtitle {
+        color: #7E94AC;
+        font-size: 10px;
+        letter-spacing: 3px;
+        margin-top: 4px;
+    }
+
+    .hero {
+        background: linear-gradient(
+            120deg,
+            #102F52,
+            #174B79 65%,
+            #367DB4
+        );
+        border-radius: 24px;
+        padding: 58px 48px;
+        color: white;
+        margin-top: 28px;
+        margin-bottom: 32px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 15px 40px rgba(20, 60, 100, .13);
+    }
+
+    .hero:after {
+        content: "";
+        position: absolute;
+        width: 280px;
+        height: 280px;
+        border: 40px solid rgba(255,255,255,.08);
+        border-radius: 50%;
+        right: -90px;
+        top: -105px;
+    }
+
+    .hero-label {
+        color: #BBDCF7;
+        font-size: 11px;
+        font-weight: 750;
+        letter-spacing: 3px;
+        margin-bottom: 20px;
+    }
+
+    .hero h1 {
+        color: #FFFFFF !important;
+        font-size: 45px !important;
+        line-height: 1.15 !important;
+        font-weight: 800 !important;
+        margin-bottom: 18px;
+    }
+
+    .hero p {
+        color: #E4EFFA !important;
+        font-size: 16px;
+        line-height: 1.8;
+        max-width: 690px;
+    }
+
+    .section-title {
+        color: #173B61;
+        font-size: 28px;
+        font-weight: 800;
+        margin-top: 24px;
+        margin-bottom: 6px;
+    }
+
+    .section-description {
+        color: #8296AC;
+        font-size: 14px;
+        margin-bottom: 23px;
+    }
+
+    .project-category {
+        color: #4382B5;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        margin-bottom: 12px;
+    }
+
+    .project-tools {
+        background: #EDF5FC;
+        border: 1px solid #DFEBF7;
+        border-radius: 9px;
+        color: #285B87;
+        padding: 10px 12px;
+        font-size: 12px;
+        margin-top: 12px;
+    }
+
+    .project-status {
+        color: #7B91A8;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 1px;
+        margin-top: 14px;
+    }
+
+    .skill-tag {
+        display: inline-block;
+        background: #E7F1FB;
+        color: #225781;
+        border: 1px solid #D5E5F4;
+        border-radius: 9px;
+        padding: 9px 14px;
+        margin: 5px 5px 5px 0;
+        font-size: 13px;
+        font-weight: 650;
+    }
+
+    .footer {
+        text-align: center;
+        border-top: 1px solid #DCE7F2;
+        color: #8B9DB0;
+        padding-top: 24px;
+        margin-top: 55px;
+        font-size: 11px;
+        letter-spacing: 2px;
+    }
+
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background: #FFFFFF;
+        border: 1px solid #E2EAF3;
+        border-radius: 16px;
+        box-shadow: 0 5px 18px rgba(30,67,105,.035);
+    }
+
+    .stButton button,
+    .stLinkButton a {
+        border-radius: 10px;
+        font-weight: 650;
+    }
+
+    .stLinkButton a {
+        background: #174B7C;
+        border: 1px solid #174B7C;
+        color: white !important;
+    }
+
+    .stLinkButton a:hover {
+        background: #286DA6;
+        border-color: #286DA6;
+        color: white !important;
+    }
+
+    div[data-testid="stMetric"] {
+        background: white;
+        border: 1px solid #E1EAF4;
+        border-radius: 14px;
+        padding: 15px;
+    }
+
+    div[data-testid="stMetricValue"] {
+        color: #174B7C;
+    }
+
+    .stTextInput input,
+    .stTextArea textarea {
+        background: white;
+        border-radius: 9px;
+        border: 1px solid #DCE6F1;
+    }
+
+    </style>
+    """),
+    unsafe_allow_html=True
+)
+
+
+# ============================================================
+# HEADER
+# ============================================================
+
+st.markdown(
+    textwrap.dedent("""
+    <div style="
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        flex-wrap:wrap;
+        gap:15px;">
+
+        <div>
+            <div class="brand">◈ THE NYAKIO LAB</div>
+            <div class="brand-subtitle">
+                DATA · TECHNOLOGY · INTELLIGENCE
+            </div>
         </div>
-    </div>
 
-    <div style="color:#8094AB; font-size:12px;">
-        PERSONAL PORTFOLIO
-    </div>
+        <div style="
+            color:#8094AB;
+            font-size:11px;
+            letter-spacing:2px;">
+            PERSONAL PORTFOLIO
+        </div>
 
-</div>
-""", unsafe_allow_html=True)
+    </div>
+    """),
+    unsafe_allow_html=True
+)
 
 st.write("")
+
+
+# ============================================================
+# NAVIGATION
+# ============================================================
 
 pages = [
     "Home",
@@ -509,32 +533,101 @@ page = st.radio(
 )
 
 
-# ==========================================================
+# ============================================================
+# PROJECT CARD
+# ============================================================
+
+def render_project(project):
+
+    title = html.escape(str(project.get("title", "Untitled")))
+    category = html.escape(str(project.get("category", "Project")))
+    description = html.escape(str(project.get("description", "")))
+    tools = html.escape(str(project.get("tools", "")))
+    status = html.escape(str(project.get("status", "In Progress")))
+
+    github = str(project.get("github", "")).strip()
+    app_url = str(project.get("app", "")).strip()
+    report = str(project.get("report", "")).strip()
+
+    with st.container(border=True):
+
+        st.markdown(
+            f'<div class="project-category">{category.upper()}</div>',
+            unsafe_allow_html=True
+        )
+
+        st.markdown(f"### {title}")
+
+        st.write(description)
+
+        st.markdown(
+            f'<div class="project-tools">{tools}</div>',
+            unsafe_allow_html=True
+        )
+
+        st.markdown(
+            f'<div class="project-status">STATUS · {status.upper()}</div>',
+            unsafe_allow_html=True
+        )
+
+        st.write("")
+
+        # Launch application first, GitHub second.
+        button_columns = st.columns(2)
+
+        if valid_url(app_url):
+            with button_columns[0]:
+                st.link_button(
+                    "Launch App ↗",
+                    app_url,
+                    use_container_width=True
+                )
+
+        if valid_url(github):
+            with button_columns[1]:
+                st.link_button(
+                    "View GitHub ↗",
+                    github,
+                    use_container_width=True
+                )
+
+        if valid_url(report):
+            st.link_button(
+                "Read Project Report ↗",
+                report,
+                use_container_width=True
+            )
+
+
+# ============================================================
 # HOME PAGE
-# ==========================================================
+# ============================================================
 
 if page == "Home":
 
-    st.markdown("""
-    <div class="hero">
+    st.markdown(
+        textwrap.dedent("""
+        <div class="hero">
 
-        <div class="hero-label">
-            MATHEMATICS · DATA · ARTIFICIAL INTELLIGENCE
+            <div class="hero-label">
+                MATHEMATICS · DATA · ARTIFICIAL INTELLIGENCE
+            </div>
+
+            <h1>
+                Turning Data Into<br>
+                Meaningful Insights.
+            </h1>
+
+            <p>
+                Hello, I'm Nyakio Kariuki. I explore the intersection
+                of mathematics, technology and data to solve problems,
+                discover patterns and create meaningful solutions.
+            </p>
+
         </div>
-
-        <h1>
-            Turning Data Into<br>
-            Meaningful Insights.
-        </h1>
-
-        <p>
-            Hello, I'm Nyakio Kariuki. I explore the intersection
-            of mathematics, technology and data to solve problems,
-            discover patterns and create meaningful solutions.
-        </p>
-
-    </div>
-    """, unsafe_allow_html=True)
+        """),
+        unsafe_allow_html=True
+    )
 
     st.markdown(
         '<div class="section-title">The Work Behind the Numbers</div>',
@@ -550,21 +643,18 @@ if page == "Home":
 
     col1, col2, col3 = st.columns(3)
 
-    with col1:
-        st.metric("Projects", len(projects))
-
-    with col2:
-        st.metric("Technical Skills", len(skills))
-
-    with col3:
-        st.metric("Credentials", len(certifications))
+    col1.metric("Projects", len(projects))
+    col2.metric("Technical Skills", len(skills))
+    col3.metric("Credentials", len(certifications))
 
     st.write("")
 
     left, right = st.columns([1.2, 0.8])
 
     with left:
+
         with st.container(border=True):
+
             st.markdown("### My Approach")
 
             st.write(
@@ -574,13 +664,14 @@ if page == "Home":
             )
 
             st.write(
-                "I am particularly interested in data analytics, "
-                "statistical modelling, machine learning and "
-                "artificial intelligence."
+                "My interests include data analytics, statistical "
+                "modelling, machine learning and artificial intelligence."
             )
 
     with right:
+
         with st.container(border=True):
+
             st.markdown("### Areas of Interest")
 
             st.write("◈ Data Analytics")
@@ -594,7 +685,17 @@ if page == "Home":
         unsafe_allow_html=True
     )
 
-    featured = projects[:2]
+    st.markdown(
+        '<div class="section-description">'
+        'A first look at selected work.'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    featured = [
+        p for p in projects
+        if p.get("category") != "Other Builds"
+    ][:2]
 
     if featured:
 
@@ -603,25 +704,7 @@ if page == "Home":
         for column, project in zip(columns, featured):
 
             with column:
-                with st.container(border=True):
-
-                    st.markdown(
-                        "### " + str(project.get("title", "Untitled"))
-                    )
-
-                    st.caption(project.get("category", "Project"))
-
-                    st.write(project.get("description", ""))
-
-                    st.caption(
-                        "Tools: " + project.get("tools", "")
-                    )
-
-                    if project.get("github"):
-                        st.link_button(
-                            "Explore Project ↗",
-                            project["github"]
-                        )
+                render_project(project)
 
     st.markdown(
         '<div class="footer">'
@@ -631,9 +714,9 @@ if page == "Home":
     )
 
 
-# ==========================================================
+# ============================================================
 # PROJECTS PAGE
-# ==========================================================
+# ============================================================
 
 elif page == "Projects":
 
@@ -644,8 +727,7 @@ elif page == "Projects":
 
     st.markdown(
         '<div class="section-description">'
-        'A collection of projects exploring data, technology '
-        'and practical problem-solving.'
+        'Explore my applications, analytical work and technical experiments.'
         '</div>',
         unsafe_allow_html=True
     )
@@ -663,8 +745,7 @@ elif page == "Projects":
     st.markdown("### 01 — Data & Artificial Intelligence")
 
     st.caption(
-        "Analytical projects, intelligent applications "
-        "and data-driven solutions."
+        "Projects focused on data, analytics, NLP and intelligent solutions."
     )
 
     if data_projects:
@@ -679,81 +760,11 @@ elif page == "Projects":
             ):
 
                 with column:
-
-                    with st.container(border=True):
-
-                        category = html.escape(
-                            str(project.get("category", "PROJECT"))
-                        )
-
-                        st.markdown(
-                            f"""
-                            <div style="
-                                color:#4382B5;
-                                font-size:11px;
-                                letter-spacing:2px;
-                                font-weight:750;
-                                margin-bottom:12px;">
-                                {category.upper()}
-                            </div>
-                            """,
-                            unsafe_allow_html=True
-                        )
-
-                        st.markdown(
-                            "### " + str(project.get("title", "Untitled"))
-                        )
-
-                        st.write(project.get("description", ""))
-
-                        st.markdown(
-                            f"""
-                            <div style="
-                                background:#EDF5FC;
-                                color:#285A85;
-                                padding:11px;
-                                border-radius:9px;
-                                font-size:12px;">
-                                {html.escape(str(project.get("tools", "")))}
-                            </div>
-                            """,
-                            unsafe_allow_html=True
-                        )
-
-                        st.write("")
-
-                        st.caption(
-                            "STATUS · "
-                            + str(project.get("status", "In Progress"))
-                        )
-
-                        github = project.get("github", "").strip()
-                        demo = project.get("demo", "").strip()
-                        report = project.get("report", "").strip()
-
-                        if github:
-                            st.link_button(
-                                "Explore on GitHub ↗",
-                                github,
-                                use_container_width=True
-                            )
-
-                        if demo:
-                            st.link_button(
-                                "Open Live Demo ↗",
-                                demo,
-                                use_container_width=True
-                            )
-
-                        if report:
-                            st.link_button(
-                                "Read Project Report ↗",
-                                report,
-                                use_container_width=True
-                            )
+                    render_project(project)
 
     else:
-        st.info("Your data projects will appear here.")
+
+        st.info("Data projects will appear here.")
 
     st.divider()
 
@@ -766,41 +777,11 @@ elif page == "Projects":
     if other_projects:
 
         for project in other_projects:
-
-            with st.container(border=True):
-
-                left, right = st.columns([3, 1])
-
-                with left:
-
-                    st.markdown(
-                        "### ✦ " + str(project.get("title", "Untitled"))
-                    )
-
-                    st.write(project.get("description", ""))
-
-                    st.caption(project.get("tools", ""))
-
-                with right:
-
-                    st.write("")
-
-                    if project.get("github"):
-                        st.link_button(
-                            "View Project ↗",
-                            project["github"],
-                            use_container_width=True
-                        )
-
-                    if project.get("demo"):
-                        st.link_button(
-                            "Live Demo ↗",
-                            project["demo"],
-                            use_container_width=True
-                        )
+            render_project(project)
 
     else:
-        st.info("Other builds will appear here.")
+
+        st.info("Other projects will appear here.")
 
     st.markdown(
         '<div class="footer">'
@@ -810,9 +791,9 @@ elif page == "Projects":
     )
 
 
-# ==========================================================
+# ============================================================
 # SKILLS PAGE
-# ==========================================================
+# ============================================================
 
 elif page == "Skills":
 
@@ -839,20 +820,20 @@ elif page == "Skills":
 
             if skill_name:
 
-                safe_skill = html.escape(skill_name)
-
                 st.markdown(
-                    f'<span class="skill-tag">{safe_skill}</span>',
+                    f'<span class="skill-tag">'
+                    f'{html.escape(skill_name)}</span>',
                     unsafe_allow_html=True
                 )
 
     else:
-        st.info("Skills will appear here as they are added.")
+
+        st.info("Skills will appear here.")
 
 
-# ==========================================================
+# ============================================================
 # EDUCATION PAGE
-# ==========================================================
+# ============================================================
 
 elif page == "Education":
 
@@ -899,21 +880,22 @@ elif page == "Education":
 
             with st.container(border=True):
 
-                st.markdown("#### " + str(name))
+                st.markdown(f"#### {name}")
 
                 if provider:
                     st.caption(provider)
 
                 if status:
-                    st.write("Status: " + str(status))
+                    st.write(f"Status · {status}")
 
     else:
+
         st.info("Credentials will appear here.")
 
 
-# ==========================================================
+# ============================================================
 # ABOUT ME PAGE
-# ==========================================================
+# ============================================================
 
 elif page == "About Me":
 
@@ -953,14 +935,13 @@ elif page == "About Me":
 
         st.write(
             "My long-term goal is to contribute to meaningful "
-            "data-driven solutions and grow within the data "
-            "and AI field."
+            "data-driven solutions and grow within the data and AI field."
         )
 
 
-# ==========================================================
+# ============================================================
 # CONTACT PAGE
-# ==========================================================
+# ============================================================
 
 elif page == "Contact":
 
@@ -995,9 +976,9 @@ elif page == "Contact":
         )
 
 
-# ==========================================================
+# ============================================================
 # ADMIN DASHBOARD
-# ==========================================================
+# ============================================================
 
 elif page == "Admin":
 
@@ -1008,7 +989,7 @@ elif page == "Admin":
 
     st.markdown(
         '<div class="section-description">'
-        'Manage your portfolio content without editing app.py.'
+        'Manage projects, application links, skills and credentials.'
         '</div>',
         unsafe_allow_html=True
     )
@@ -1016,9 +997,9 @@ elif page == "Admin":
     if "admin_authenticated" not in st.session_state:
         st.session_state.admin_authenticated = False
 
-    # ------------------------------------------------------
-    # LOGIN
-    # ------------------------------------------------------
+    # --------------------------------------------------------
+    # ADMIN LOGIN
+    # --------------------------------------------------------
 
     if not st.session_state.admin_authenticated:
 
@@ -1026,7 +1007,7 @@ elif page == "Admin":
 
             st.error(
                 "Admin password is not configured. "
-                "Add ADMIN_PASSWORD to Streamlit secrets."
+                "Add ADMIN_PASSWORD to your Streamlit secrets."
             )
 
         else:
@@ -1038,7 +1019,10 @@ elif page == "Admin":
 
             if st.button("Login", use_container_width=True):
 
-                if password == ADMIN_PASSWORD:
+                if hmac.compare_digest(
+                    password,
+                    str(ADMIN_PASSWORD)
+                ):
 
                     st.session_state.admin_authenticated = True
                     st.rerun()
@@ -1047,37 +1031,32 @@ elif page == "Admin":
 
                     st.error("Incorrect password.")
 
-    # ------------------------------------------------------
-    # ADMIN CONTENT
-    # ------------------------------------------------------
-
     else:
 
         if st.button("Logout"):
-
             st.session_state.admin_authenticated = False
             st.rerun()
 
-        tab_projects, tab_skills, tab_certificates = st.tabs([
+        tab_projects, tab_skills, tab_certs = st.tabs([
             "Projects",
             "Skills",
             "Certifications"
         ])
 
-        # ==================================================
-        # PROJECT MANAGEMENT
-        # ==================================================
+        # ====================================================
+        # PROJECT ADMIN
+        # ====================================================
 
         with tab_projects:
 
-            st.markdown("### Add a project")
+            st.markdown("### Add a new project")
 
             with st.form("add_project_form"):
 
-                title = st.text_input("Project title")
+                new_title = st.text_input("Project title")
 
-                category = st.selectbox(
-                    "Project category",
+                new_category = st.selectbox(
+                    "Category",
                     [
                         "Data Analytics",
                         "Financial Data Analytics",
@@ -1088,20 +1067,31 @@ elif page == "Admin":
                     ]
                 )
 
-                description = st.text_area("Project description")
+                new_description = st.text_area(
+                    "Project description"
+                )
 
-                tools = st.text_input("Tools and technologies")
+                new_tools = st.text_input(
+                    "Tools and technologies"
+                )
 
-                status = st.selectbox(
-                    "Project status",
+                new_status = st.selectbox(
+                    "Status",
                     ["Completed", "In Progress", "Planned"]
                 )
 
-                github = st.text_input("GitHub repository URL")
+                new_app = st.text_input(
+                    "Streamlit application URL",
+                    placeholder="https://your-app.streamlit.app"
+                )
 
-                demo = st.text_input("Live demo URL")
+                new_github = st.text_input(
+                    "GitHub repository URL"
+                )
 
-                report = st.text_input("Project report URL")
+                new_report = st.text_input(
+                    "Project report URL (optional)"
+                )
 
                 add_project = st.form_submit_button(
                     "Add project",
@@ -1110,36 +1100,35 @@ elif page == "Admin":
 
             if add_project:
 
-                if title.strip():
+                if not new_title.strip():
 
-                    projects.append({
-                        "title": title.strip(),
-                        "category": category,
-                        "description": description.strip(),
-                        "tools": tools.strip(),
-                        "status": status,
-                        "github": github.strip(),
-                        "demo": demo.strip(),
-                        "report": report.strip()
-                    })
-
-                    if save_data("projects", projects):
-
-                        st.success("Project added successfully.")
-                        st.rerun()
+                    st.warning("Enter a project title.")
 
                 else:
 
-                    st.warning("Please enter a project title.")
+                    projects.append({
+                        "title": new_title.strip(),
+                        "category": new_category,
+                        "description": new_description.strip(),
+                        "tools": new_tools.strip(),
+                        "status": new_status,
+                        "app": new_app.strip(),
+                        "github": new_github.strip(),
+                        "report": new_report.strip()
+                    })
+
+                    if save_data("projects", projects):
+                        st.success("Project added successfully.")
+                        st.rerun()
 
             st.divider()
 
-            st.markdown("### Edit or delete projects")
+            st.markdown("### Edit existing projects")
 
             if projects:
 
                 selected_project = st.selectbox(
-                    "Choose a project",
+                    "Select project",
                     range(len(projects)),
                     format_func=lambda i: projects[i].get(
                         "title", "Untitled"
@@ -1175,7 +1164,7 @@ elif page == "Admin":
                 with st.form("edit_project_form"):
 
                     edit_title = st.text_input(
-                        "Project title",
+                        "Title",
                         value=current.get("title", "")
                     )
 
@@ -1207,18 +1196,19 @@ elif page == "Admin":
                         )
                     )
 
+                    edit_app = st.text_input(
+                        "Streamlit application URL",
+                        value=current.get("app", ""),
+                        placeholder="https://your-app.streamlit.app"
+                    )
+
                     edit_github = st.text_input(
-                        "GitHub URL",
+                        "GitHub repository URL",
                         value=current.get("github", "")
                     )
 
-                    edit_demo = st.text_input(
-                        "Live demo URL",
-                        value=current.get("demo", "")
-                    )
-
                     edit_report = st.text_input(
-                        "Report URL",
+                        "Project report URL",
                         value=current.get("report", "")
                     )
 
@@ -1229,7 +1219,11 @@ elif page == "Admin":
 
                 if update_project:
 
-                    if edit_title.strip():
+                    if not edit_title.strip():
+
+                        st.warning("Project title cannot be empty.")
+
+                    else:
 
                         projects[selected_project] = {
                             "title": edit_title.strip(),
@@ -1237,19 +1231,14 @@ elif page == "Admin":
                             "description": edit_description.strip(),
                             "tools": edit_tools.strip(),
                             "status": edit_status,
+                            "app": edit_app.strip(),
                             "github": edit_github.strip(),
-                            "demo": edit_demo.strip(),
                             "report": edit_report.strip()
                         }
 
                         if save_data("projects", projects):
-
                             st.success("Project updated.")
                             st.rerun()
-
-                    else:
-
-                        st.warning("Project title cannot be empty.")
 
                 if st.button(
                     "Delete selected project",
@@ -1259,17 +1248,16 @@ elif page == "Admin":
                     projects.pop(selected_project)
 
                     if save_data("projects", projects):
-
                         st.success("Project deleted.")
                         st.rerun()
 
             else:
 
-                st.info("There are no projects to edit.")
+                st.info("No projects have been added.")
 
-        # ==================================================
-        # SKILL MANAGEMENT
-        # ==================================================
+        # ====================================================
+        # SKILLS ADMIN
+        # ====================================================
 
         with tab_skills:
 
@@ -1291,7 +1279,6 @@ elif page == "Admin":
                     skills.append(new_skill.strip())
 
                     if save_data("skills", skills):
-
                         st.success("Skill added.")
                         st.rerun()
 
@@ -1319,24 +1306,22 @@ elif page == "Admin":
 
                 with st.form("edit_skill_form"):
 
-                    edited_skill = st.text_input(
+                    edit_skill = st.text_input(
                         "Skill name",
                         value=skill_names[selected_skill]
                     )
 
                     update_skill = st.form_submit_button(
-                        "Save skill",
-                        use_container_width=True
+                        "Save skill"
                     )
 
                 if update_skill:
 
-                    if edited_skill.strip():
+                    if edit_skill.strip():
 
-                        skills[selected_skill] = edited_skill.strip()
+                        skills[selected_skill] = edit_skill.strip()
 
                         if save_data("skills", skills):
-
                             st.success("Skill updated.")
                             st.rerun()
 
@@ -1352,7 +1337,6 @@ elif page == "Admin":
                     skills.pop(selected_skill)
 
                     if save_data("skills", skills):
-
                         st.success("Skill deleted.")
                         st.rerun()
 
@@ -1360,13 +1344,13 @@ elif page == "Admin":
 
                 st.info("No skills available.")
 
-        # ==================================================
-        # CERTIFICATION MANAGEMENT
-        # ==================================================
+        # ====================================================
+        # CERTIFICATION ADMIN
+        # ====================================================
 
-        with tab_certificates:
+        with tab_certs:
 
-            st.markdown("### Add a certification or course")
+            st.markdown("### Add a credential")
 
             statuses = [
                 "Completed",
@@ -1374,9 +1358,9 @@ elif page == "Admin":
                 "Coursework"
             ]
 
-            with st.form("add_certification_form"):
+            with st.form("add_cert_form"):
 
-                cert_name = st.text_input("Name")
+                cert_name = st.text_input("Credential name")
 
                 cert_provider = st.text_input("Provider")
 
@@ -1401,7 +1385,6 @@ elif page == "Admin":
                     })
 
                     if save_data("certifications", certifications):
-
                         st.success("Credential added.")
                         st.rerun()
 
@@ -1432,7 +1415,6 @@ elif page == "Admin":
                 current_cert = certifications[selected_cert]
 
                 if not isinstance(current_cert, dict):
-
                     current_cert = {
                         "name": str(current_cert),
                         "provider": "",
@@ -1443,7 +1425,7 @@ elif page == "Admin":
                     "status", "Completed"
                 )
 
-                with st.form("edit_certification_form"):
+                with st.form("edit_cert_form"):
 
                     edit_cert_name = st.text_input(
                         "Credential name",
@@ -1465,8 +1447,7 @@ elif page == "Admin":
                     )
 
                     update_cert = st.form_submit_button(
-                        "Save changes",
-                        use_container_width=True
+                        "Save credential"
                     )
 
                 if update_cert:
@@ -1480,7 +1461,6 @@ elif page == "Admin":
                         }
 
                         if save_data("certifications", certifications):
-
                             st.success("Credential updated.")
                             st.rerun()
 
@@ -1496,7 +1476,6 @@ elif page == "Admin":
                     certifications.pop(selected_cert)
 
                     if save_data("certifications", certifications):
-
                         st.success("Credential deleted.")
                         st.rerun()
 
@@ -1505,6 +1484,6 @@ elif page == "Admin":
                 st.info("No credentials available.")
 
 
-# ==========================================================
-# END OF APPLICATION
-# ==========================================================
+# ============================================================
+# END
+# ============================================================
