@@ -709,12 +709,13 @@ elif page == "About Me":
 # CONTACT
 # =========================================================
 
+
 elif page == "Contact":
 
-   st.markdown(
-    """<div class="section-heading">Let's Connect</div>""",
-    unsafe_allow_html=True
-)
+    st.markdown(
+        """<div class="section-heading">Let's Connect</div>""",
+        unsafe_allow_html=True
+    )
 
     st.write(
         "Interested in data, technology, collaboration or opportunities? "
@@ -724,15 +725,19 @@ elif page == "Contact":
     with st.container(border=True):
         st.markdown("### Nyakio Kariuki")
         st.write("✉️ nyakiookariuki@gmail.com")
+
         st.markdown(
             "[GitHub – Nyakio](https://github.com/nyakiookariuki)"
         )
+
         st.markdown(
             "[GitHub – Portfolio](https://github.com/portfolionyakio)"
         )
+
         st.markdown(
             "[Email me](mailto:nyakiookariuki@gmail.com)"
         )
+
 
 
 # =========================================================
