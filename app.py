@@ -711,10 +711,10 @@ elif page == "About Me":
 
 elif page == "Contact":
 
-    st.markdown(
-        '<div class="section-heading">Let's Connect</div>',
-        unsafe_allow_html=True
-    )
+   st.markdown(
+    """<div class="section-heading">Let's Connect</div>""",
+    unsafe_allow_html=True
+)
 
     st.write(
         "Interested in data, technology, collaboration or opportunities? "
