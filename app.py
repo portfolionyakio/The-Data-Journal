@@ -480,35 +480,20 @@ st.markdown(
 # HEADER
 # ============================================================
 
-st.markdown(
-    textwrap.dedent("""
-    <div style="
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        flex-wrap:wrap;
-        gap:15px;">
+import streamlit as st
+import requests
+import json
+import base64
+import html
+import textwrap
+import hmac
 
-        <div>
-            <div class="brand">◈ THE NYAKIO LAB</div>
-            <div class="brand-subtitle">
-                DATA · TECHNOLOGY · INTELLIGENCE
-            </div>
-        </div>
-
-        <div style="
-            color:#8094AB;
-            font-size:11px;
-            letter-spacing:2px;">
-            PERSONAL PORTFOLIO
-        </div>
-
-    </div>
-    """),
-    unsafe_allow_html=True
+st.set_page_config(
+    page_title="The Nyakio Lab",
+    page_icon="💠",
+    layout="wide",
+    initial_sidebar_state="collapsed"
 )
-
-st.write("")
 
 
 # ============================================================
