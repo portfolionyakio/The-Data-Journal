@@ -125,21 +125,6 @@ st.markdown(
         margin-bottom: 1rem;
     }
     
-    /* Buttons */
-    .stButton>button {
-        background-color: #415a77;
-        color: #ffffff;
-        border: none;
-        border-radius: 4px;
-        padding: 0.4rem 1rem;
-        font-weight: 500;
-        transition: all 0.2s ease;
-    }
-    .stButton>button:hover {
-        background-color: #4cc9f0;
-        color: #0d1b2a;
-    }
-    
     /* Custom link buttons */
     .btn-link {
         display: inline-block;
@@ -225,25 +210,38 @@ if "projects" not in st.session_state:
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
+# Function to render project cards with clean formatting
+def render_project_card(proj):
+    app_btn = (
+        f'<a href="{proj["app_url"]}" target="_blank" class="btn-link">Launch App</a>'
+        if proj.get("app_url")
+        else ""
+    )
+    github_btn = (
+        f'<a href="{proj["github_url"]}" target="_blank" class="btn-link-outline">View GitHub</a>'
+        if proj.get("github_url")
+        else ""
+    )
+    
+    card_html = f"""<div class="project-card"><div><div class="project-category">{html.escape(proj['category'])}</div><div class="project-title">{html.escape(proj['title'])}</div><div class="project-desc">{html.escape(proj['description'])}</div><div class="project-tech">{html.escape(proj['tech'])}</div></div><div>{app_btn}{github_btn}</div></div>"""
+    
+    st.markdown(textwrap.dedent(card_html), unsafe_allow_html=True)
+
 # ============================================================
 # TOP NAVIGATION
 # ============================================================
-st.markdown(
-    textwrap.dedent(
-        """
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; padding-bottom: 1rem; border-bottom: 1px solid #1b263b;">
-        <div>
-            <div class="brand">◈ THE NYAKIO LAB</div>
-            <div class="brand-subtitle">MATHEMATICS · DATA · ARTIFICIAL INTELLIGENCE</div>
-        </div>
-        <div style="color:#778da9; font-size:12px; letter-spacing: 1px;">
-            PERSONAL PORTFOLIO
-        </div>
+header_html = """
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; padding-bottom: 1rem; border-bottom: 1px solid #1b263b;">
+    <div>
+        <div class="brand">◈ THE NYAKIO LAB</div>
+        <div class="brand-subtitle">MATHEMATICS · DATA · ARTIFICIAL INTELLIGENCE</div>
     </div>
-    """
-    ),
-    unsafe_allow_html=True,
-)
+    <div style="color:#778da9; font-size:12px; letter-spacing: 1px;">
+        PERSONAL PORTFOLIO
+    </div>
+</div>
+"""
+st.markdown(textwrap.dedent(header_html), unsafe_allow_html=True)
 
 # Navigation tabs
 tab_home, tab_projects, tab_creative, tab_admin = st.tabs(
@@ -254,21 +252,17 @@ tab_home, tab_projects, tab_creative, tab_admin = st.tabs(
 # TAB 1: HOME
 # ============================================================
 with tab_home:
-    st.markdown(
-        textwrap.dedent(
-            """
-        <div class="hero">
-            <div class="hero-label">MATHEMATICS · DATA · ARTIFICIAL INTELLIGENCE</div>
-            <h1>Turning Data Into<br>Meaningful Insights.</h1>
-            <p>
-                Hello, I'm Maureen Nyakio Kariuki. I explore the intersection of mathematics, technology, 
-                and data science to solve complex problems, discover hidden patterns, and build functional solutions.
-            </p>
-        </div>
-        """
-        ),
-        unsafe_allow_html=True,
-    )
+    hero_html = """
+    <div class="hero">
+        <div class="hero-label">MATHEMATICS · DATA · ARTIFICIAL INTELLIGENCE</div>
+        <h1>Turning Data Into<br>Meaningful Insights.</h1>
+        <p>
+            Hello, I'm Maureen Nyakio Kariuki. I explore the intersection of mathematics, technology, 
+            and data science to solve complex problems, discover hidden patterns, and build functional solutions.
+        </p>
+    </div>
+    """
+    st.markdown(textwrap.dedent(hero_html), unsafe_allow_html=True)
 
     st.subheader("Featured Projects")
 
@@ -277,36 +271,7 @@ with tab_home:
 
     for idx, proj in enumerate(featured_projects):
         with cols[idx]:
-            app_btn = (
-                f'<a href="{proj["app_url"]}" target="_blank" class="btn-link">Launch App</a>'
-                if proj.get("app_url")
-                else ""
-            )
-            github_btn = (
-                f'<a href="{proj["github_url"]}" target="_blank" class="btn-link-outline">View GitHub</a>'
-                if proj.get("github_url")
-                else ""
-            )
-
-            st.markdown(
-                textwrap.dedent(
-                    f"""
-                <div class="project-card">
-                    <div>
-                        <div class="project-category">{proj['category']}</div>
-                        <div class="project-title">{proj['title']}</div>
-                        <div class="project-desc">{proj['description']}</div>
-                        <div class="project-tech">{proj['tech']}</div>
-                    </div>
-                    <div>
-                        {app_btn}
-                        {github_btn}
-                    </div>
-                </div>
-                """
-                ),
-                unsafe_allow_html=True,
-            )
+            render_project_card(proj)
 
 # ============================================================
 # TAB 2: DATA & AI PROJECTS
@@ -321,36 +286,7 @@ with tab_projects:
     for idx, proj in enumerate(data_projects):
         target_col = col1 if idx % 2 == 0 else col2
         with target_col:
-            app_btn = (
-                f'<a href="{proj["app_url"]}" target="_blank" class="btn-link">Launch App</a>'
-                if proj.get("app_url")
-                else ""
-            )
-            github_btn = (
-                f'<a href="{proj["github_url"]}" target="_blank" class="btn-link-outline">View GitHub</a>'
-                if proj.get("github_url")
-                else ""
-            )
-
-            st.markdown(
-                textwrap.dedent(
-                    f"""
-                <div class="project-card">
-                    <div>
-                        <div class="project-category">{proj['category']}</div>
-                        <div class="project-title">{proj['title']}</div>
-                        <div class="project-desc">{proj['description']}</div>
-                        <div class="project-tech">{proj['tech']}</div>
-                    </div>
-                    <div>
-                        {app_btn}
-                        {github_btn}
-                    </div>
-                </div>
-                """
-                ),
-                unsafe_allow_html=True,
-            )
+            render_project_card(proj)
 
 # ============================================================
 # TAB 3: OTHER BUILDS / CREATIVE
@@ -365,36 +301,7 @@ with tab_creative:
     for idx, proj in enumerate(creative_projects):
         target_col = col1 if idx % 2 == 0 else col2
         with target_col:
-            app_btn = (
-                f'<a href="{proj["app_url"]}" target="_blank" class="btn-link">Launch App</a>'
-                if proj.get("app_url")
-                else ""
-            )
-            github_btn = (
-                f'<a href="{proj["github_url"]}" target="_blank" class="btn-link-outline">View GitHub</a>'
-                if proj.get("github_url")
-                else ""
-            )
-
-            st.markdown(
-                textwrap.dedent(
-                    f"""
-                <div class="project-card">
-                    <div>
-                        <div class="project-category">{proj['category']}</div>
-                        <div class="project-title">{proj['title']}</div>
-                        <div class="project-desc">{proj['description']}</div>
-                        <div class="project-tech">{proj['tech']}</div>
-                    </div>
-                    <div>
-                        {app_btn}
-                        {github_btn}
-                    </div>
-                </div>
-                """
-                ),
-                unsafe_allow_html=True,
-            )
+            render_project_card(proj)
 
 # ============================================================
 # TAB 4: ADMIN DASHBOARD
@@ -442,7 +349,7 @@ with tab_admin:
             )
             new_featured = st.checkbox("Featured on Home Page", value=selected_project.get("featured", False))
 
-            submit_button = st.form_submit_on_save = st.form_submit_button("Save Changes")
+            submit_button = st.form_submit_button("Save Changes")
 
             if submit_button:
                 selected_project["title"] = new_title
