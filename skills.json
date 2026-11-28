@@ -1,0 +1,23 @@
+
+[
+    {
+        "name": "Python",
+        "category": "Programming"
+    },
+    {
+        "name": "SQL",
+        "category": "Data"
+    },
+    {
+        "name": "Power BI",
+        "category": "Business Intelligence"
+    },
+    {
+        "name": "Pandas",
+        "category": "Data"
+    },
+    {
+        "name": "Statistics",
+        "category": "Analytics"
+    }
+]
