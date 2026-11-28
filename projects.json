@@ -1,0 +1,16 @@
+
+[
+    {
+        "title": "M-Pesa Transaction Analysis",
+        "category": "Data Analytics",
+        "status": "In Development",
+        "description": "Analysis of synthetic mobile money transactions to explore customer behaviour and transaction patterns.",
+        "tools": [
+            "Python",
+            "SQL",
+            "Power BI"
+        ],
+        "github": "",
+        "demo": ""
+    }
+]
