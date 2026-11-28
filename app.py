@@ -540,43 +540,49 @@ if page == "Home":
 # PROJECTS
 # =========================================================
 
-elif page == "Projects":
 
-    st.markdown(
-        '<div class="section-heading">Selected Projects</div>',
-        unsafe_allow_html=True
-    )
-    st.markdown(
-        '<div class="section-subtitle">Exploring data, building solutions and learning through practice.</div>',
-        unsafe_allow_html=True
-    )
-
-    if projects:
-        for project in projects:
-            with st.container(border=True):
-                st.markdown("### ◈ " + str(project.get("title", "Untitled")))
-                st.caption(
-                    project.get("category", "Data & Technology")
-                    + "  •  "
-                    + project.get("status", "In Progress")
-                )
-                st.write(project.get("description", ""))
-                st.write("**Tools:** " + project.get("tools", "Not specified"))
-
-                links = []
-
-                if project.get("github"):
-                    links.append(
-                        f"[GitHub Repository]({project['github']})"
-                    )
-
-                if project.get("demo"):
-                    links.append(f"[Live Demo]({project['demo']})")
-
-                if links:
-                    st.markdown(" · ".join(links))
-    else:
-        st.info("Your projects will appear here.")
+[
+  {
+    "title": "Swahili & Sheng Review Analyzer",
+    "category": "Natural Language Processing",
+    "description": "An NLP sentiment and issue analyzer for Kenyan e-commerce reviews written in English, Swahili and Sheng.",
+    "tools": "NLP · Sentiment Analysis · Multilingual Text",
+    "status": "Completed",
+    "github": "https://github.com/portfolionyakio/swahili-sheng-review-analyzer",
+    "demo": "",
+    "report": ""
+  },
+  {
+    "title": "Kenya E-commerce Analytics",
+    "category": "Data Engineering & Analytics",
+    "description": "An automated analytics pipeline exploring consumer behaviour, regional revenue trends and M-Pesa payment efficiencies in the Kenyan retail market.",
+    "tools": "Python · Data Engineering · Analytics",
+    "status": "Completed",
+    "github": "https://github.com/portfolionyakio/Kenya-e-commerce-analytics-",
+    "demo": "",
+    "report": ""
+  },
+  {
+    "title": "M-Pesa Expense Analyzer",
+    "category": "Financial Data Analytics",
+    "description": "Extracts transaction IDs, amounts, recipients, dates and transaction costs from M-Pesa messages, then categorises spending into useful expense groups.",
+    "tools": "Python · Transaction Extraction · Expense Categorisation",
+    "status": "Completed",
+    "github": "https://github.com/portfolionyakio/mpesa-expense-analyzer",
+    "demo": "",
+    "report": ""
+  },
+  {
+    "title": "Main Character App",
+    "category": "Other Builds",
+    "description": "A personal lifestyle dashboard for mood tracking, journaling, goals, outfit planning, photo memories and daily affirmations.",
+    "tools": "Python · Streamlit · SQLite",
+    "status": "Completed",
+    "github": "https://github.com/portfolionyakio/main-character-app",
+    "demo": "",
+    "report": ""
+  }
+]
 
 
 # =========================================================
