@@ -1,0 +1,27 @@
+
+[
+    {
+        "name": "ALX Data Analytics",
+        "provider": "ALX",
+        "status": "Completed",
+        "details": "Professional training in data analytics."
+    },
+    {
+        "name": "Power BI / PL-300 Preparation",
+        "provider": "Udemy",
+        "status": "In Progress",
+        "details": "Power BI coursework and certification preparation."
+    },
+    {
+        "name": "Practical SQL for Data Analysis",
+        "provider": "Udemy",
+        "status": "Coursework",
+        "details": "SQL coursework."
+    },
+   {
+        "name": "ALX Data Science",
+        "provider": "ALX",
+        "status": "Completed",
+        "details": "Professional training in data analytics"
+    }
+]
